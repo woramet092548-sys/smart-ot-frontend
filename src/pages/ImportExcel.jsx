@@ -4,11 +4,11 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  UploadCloud, FileSpreadsheet, CheckCircle,
+  UploadCloud, FileSpreadsheet,
   AlertCircle, Loader2, XCircle, History, ChevronDown, ChevronUp,
-  AlertTriangle
 } from "lucide-react";
 import api from "../utils/api";
+import ImportResult from "../components/ImportResult";   // [ผลนำเข้า]
 
 // ─────────────────────────────────────────────────────────────
 //  Helper: format วันที่ ISO "YYYY-MM-DD" → "DD/MM/YYYY" (แบบไทย)
@@ -93,17 +93,6 @@ const ImportExcel = () => {
     if (input) input.value = "";
   };
 
-  const columns = [
-    { key: "รหัสพนักงาน", label: "รหัสพนักงาน" },
-    { key: "ชื่อ-นามสกุล", label: "ชื่อ-นามสกุล" },
-    { key: "วันที่", label: "วันที่" },
-    { key: "เวลาเข้า", label: "เข้างาน" },
-    { key: "เวลาออก", label: "ออกงาน" },
-    { key: "ประเภท", label: "ประเภท" },
-    { key: "ชั่วโมง", label: "OT (ชม.)" },
-    { key: "ยอดเงิน", label: "ยอดเงิน (฿)" },
-  ];
-
   return (
     <div className="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
 
@@ -172,152 +161,16 @@ const ImportExcel = () => {
             </motion.div>
           )}
 
+          {/* [ผลนำเข้า] 1 คน 1 แถว กด ▼ ดูรายวัน (component แยกไฟล์: components/ImportResult.jsx) */}
           {step === 2 && (
             <motion.div key="s2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div className="bg-blue-50 rounded-xl p-4 text-center border border-blue-100">
-                  <p className="text-sm text-blue-500 font-medium">ทั้งหมด</p>
-                  <p className="text-3xl font-bold text-blue-700 mt-1">{summary.total}</p>
-                  <p className="text-xs text-blue-400">รายการ</p>
-                </div>
-                <div className="bg-emerald-50 rounded-xl p-4 text-center border border-emerald-100">
-                  <p className="text-sm text-emerald-500 font-medium">เพิ่มใหม่</p>
-                  <p className="text-3xl font-bold text-emerald-700 mt-1">{summary.inserted}</p>
-                  <p className="text-xs text-emerald-400">รายการ</p>
-                </div>
-                <div className="bg-indigo-50 rounded-xl p-4 text-center border border-indigo-100">
-                  <p className="text-sm text-indigo-500 font-medium">อัปเดต</p>
-                  <p className="text-3xl font-bold text-indigo-700 mt-1">{summary.updated}</p>
-                  <p className="text-xs text-indigo-400">รายการ</p>
-                </div>
-                <div className="bg-amber-50 rounded-xl p-4 text-center border border-amber-100">
-                  <p className="text-sm text-amber-500 font-medium">ข้าม</p>
-                  <p className="text-3xl font-bold text-amber-700 mt-1">{summary.skipped}</p>
-                  <p className="text-xs text-amber-400">รายการ</p>
-                </div>
-              </div>
-
-              {/* [ยังไม่มีบัญชี] รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ — แค่แจ้งให้รู้ ไม่มีปุ่มสร้าง (บัญชีมาจาก SSO) */}
-              {missingUsers.length > 0 && (
-                <div className="mb-6 p-4 bg-orange-50 border border-orange-200 rounded-xl">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="text-orange-600 shrink-0 mt-0.5" size={18} />
-                    <div>
-                      <p className="font-semibold text-orange-800 text-sm">
-                        พบรหัสพนักงาน {missingUsers.length} รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ
-                      </p>
-                      <p className="text-xs text-orange-700 mt-1">
-                        รายการ OT ถูกบันทึกไว้แล้ว แต่ยังไม่มีใครกดยืนยันได้ จนกว่าพนักงานจะมีบัญชี
-                        (บัญชีมาจากระบบ SSO ของมหาวิทยาลัย) — เมื่อมีบัญชีแล้ว รายการจะผูกกับพนักงานเองตามรหัสพนักงาน
-                        ถ้ารหัสในไฟล์พิมพ์ผิด ให้แก้ไฟล์แล้วนำเข้าใหม่
-                      </p>
-                      <ul className="text-xs text-orange-700 mt-2 space-y-0.5 ml-4 list-disc">
-                        {missingUsers.slice(0, 10).map((m) => (
-                          <li key={m.empId}>
-                            {m.empId}{m.fullname ? ` — ${m.fullname}` : ""} ({m.saved} รายการ)
-                          </li>
-                        ))}
-                        {missingUsers.length > 10 && (
-                          <li className="italic">... และอีก {missingUsers.length - 10} รหัส</li>
-                        )}
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {skippedRows.length > 0 && (
-                <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl">
-                  <div className="flex items-center gap-2 mb-2">
-                    <AlertTriangle className="text-amber-600" size={18} />
-                    <p className="font-semibold text-amber-700 text-sm">
-                      มี {skippedRows.length} แถวที่ข้ามไป
-                    </p>
-                  </div>
-                  <ul className="text-xs text-amber-700 space-y-1 ml-6 list-disc">
-                    {skippedRows.slice(0, 5).map((s, i) => (
-                      <li key={i}>
-                        แถวที่ {s.row}{s.empId ? ` (${s.empId})` : ''} — {s.reason}
-                      </li>
-                    ))}
-                    {skippedRows.length > 5 && (
-                      <li className="text-amber-600 italic">
-                        ... และอีก {skippedRows.length - 5} แถว
-                      </li>
-                    )}
-                  </ul>
-                </div>
-              )}
-
-              <div className="flex justify-between items-center mb-4">
-                <div>
-                  <h3 className="text-lg font-bold text-gray-800 flex items-center">
-                    <CheckCircle className="mr-2 text-emerald-500" size={20} />
-                    บันทึกข้อมูลสำเร็จ — ข้อมูลที่นำเข้าระบบ
-                  </h3>
-                  <p className="text-sm text-gray-500 mt-0.5">ข้อมูลถูกบันทึกลงฐานข้อมูลเรียบร้อยแล้ว</p>
-                </div>
-                <button onClick={resetProcess} className="px-4 py-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 font-medium text-sm">
-                  นำเข้าไฟล์ใหม่
-                </button>
-              </div>
-
-              <div className="overflow-x-auto border rounded-xl">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 border-b">
-                      {columns.map((col) => (
-                        <th key={col.key} className="p-4 text-sm font-semibold text-gray-600 whitespace-nowrap">
-                          {col.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {previewData.length === 0 ? (
-                      <tr>
-                        <td colSpan={columns.length} className="p-8 text-center text-gray-400">
-                          ไม่พบข้อมูลในไฟล์
-                        </td>
-                      </tr>
-                    ) : (
-                      previewData.map((row, idx) => {
-                        const otHours = Number(row["ชั่วโมง"] || 0);
-                        const isWeekend = row["ประเภท"] === 'วันหยุด';
-                        return (
-                          <tr key={idx} className="border-b hover:bg-gray-50">
-                            <td className="p-4 text-sm font-medium text-gray-800">{row["รหัสพนักงาน"] || "-"}</td>
-                            <td className="p-4 text-sm text-gray-600">{row["ชื่อ-นามสกุล"] || "-"}</td>
-                            <td className="p-4 text-sm text-gray-600">
-                              {formatDateThai(row["วันที่"])}
-                            </td>
-                            <td className="p-4 text-sm text-center text-gray-600">{row["เวลาเข้า"] || "-"}</td>
-                            <td className="p-4 text-sm text-center text-gray-600">{row["เวลาออก"] || "-"}</td>
-                            <td className="p-4 text-sm text-center">
-                              <span className={`px-2 py-1 rounded-md font-medium text-xs ${
-                                isWeekend ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
-                              }`}>
-                                {row["ประเภท"] || "-"}
-                              </span>
-                            </td>
-                            <td className="p-4 text-sm text-center">
-                              <span className={`px-2 py-1 rounded-md font-bold text-xs ${
-                                otHours > 0 ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"
-                              }`}>
-                                {otHours} ชม.
-                              </span>
-                            </td>
-                            <td className="p-4 text-sm text-center font-semibold text-gray-800">
-                              {Number(row["ยอดเงิน"] || 0).toLocaleString("th-TH")} ฿
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              <ImportResult
+                summary={summary}
+                data={previewData}
+                skipped={skippedRows}
+                missingUsers={missingUsers}
+                onReset={resetProcess}
+              />
             </motion.div>
           )}
         </AnimatePresence>
