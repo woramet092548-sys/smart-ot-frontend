@@ -1,5 +1,6 @@
 // ไฟล์: src/pages/ImportExcel.jsx
 // [CSV] ให้เลือกไฟล์ .csv ได้ด้วย (เดิมรับแค่ .xlsx/.xls) — backend รองรับ .csv อยู่แล้ว
+// [ยังไม่มีบัญชี] เตือนรหัสพนักงานในไฟล์ที่ยังไม่มีบัญชีในระบบ (แค่แจ้ง — บัญชีมาจาก SSO ของมหาวิทยาลัย ระบบไม่สร้างเอง)
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -30,6 +31,7 @@ const ImportExcel = () => {
   const [errorMsg, setErrorMsg] = useState("");
   const [summary, setSummary] = useState({ total: 0, inserted: 0, updated: 0, skipped: 0 });
   const [skippedRows, setSkippedRows] = useState([]);
+  const [missingUsers, setMissingUsers] = useState([]);   // [ยังไม่มีบัญชี] [{ empId, fullname, rows, saved }]
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [showHistory, setShowHistory] = useState(true);
@@ -71,6 +73,7 @@ const ImportExcel = () => {
       setPreviewData(data);
       setSummary(sum);
       setSkippedRows(response.data.skipped || []);
+      setMissingUsers(response.data.missingUsers || []);   // [ยังไม่มีบัญชี]
       setStep(2);
       fetchHistory();
     } catch (err) {
@@ -83,6 +86,7 @@ const ImportExcel = () => {
     setSelectedFile(null);
     setPreviewData([]);
     setSkippedRows([]);
+    setMissingUsers([]);
     setErrorMsg("");
     setStep(0);
     const input = document.getElementById("file-upload");
@@ -193,6 +197,35 @@ const ImportExcel = () => {
                   <p className="text-xs text-amber-400">รายการ</p>
                 </div>
               </div>
+
+              {/* [ยังไม่มีบัญชี] รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ — แค่แจ้งให้รู้ ไม่มีปุ่มสร้าง (บัญชีมาจาก SSO) */}
+              {missingUsers.length > 0 && (
+                <div className="mb-6 p-4 bg-orange-50 border border-orange-200 rounded-xl">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="text-orange-600 shrink-0 mt-0.5" size={18} />
+                    <div>
+                      <p className="font-semibold text-orange-800 text-sm">
+                        พบรหัสพนักงาน {missingUsers.length} รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ
+                      </p>
+                      <p className="text-xs text-orange-700 mt-1">
+                        รายการ OT ถูกบันทึกไว้แล้ว แต่ยังไม่มีใครกดยืนยันได้ จนกว่าพนักงานจะมีบัญชี
+                        (บัญชีมาจากระบบ SSO ของมหาวิทยาลัย) — เมื่อมีบัญชีแล้ว รายการจะผูกกับพนักงานเองตามรหัสพนักงาน
+                        ถ้ารหัสในไฟล์พิมพ์ผิด ให้แก้ไฟล์แล้วนำเข้าใหม่
+                      </p>
+                      <ul className="text-xs text-orange-700 mt-2 space-y-0.5 ml-4 list-disc">
+                        {missingUsers.slice(0, 10).map((m) => (
+                          <li key={m.empId}>
+                            {m.empId}{m.fullname ? ` — ${m.fullname}` : ""} ({m.saved} รายการ)
+                          </li>
+                        ))}
+                        {missingUsers.length > 10 && (
+                          <li className="italic">... และอีก {missingUsers.length - 10} รหัส</li>
+                        )}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {skippedRows.length > 0 && (
                 <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl">
