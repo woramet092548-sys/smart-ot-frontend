@@ -8,12 +8,13 @@
 //     data         = แถวที่บันทึกแล้ว [{ รหัสพนักงาน, ชื่อ-นามสกุล, วันที่, เวลาเข้า, เวลาออก, ประเภท, ชั่วโมง, ยอดเงิน, importStatus }]
 //     skipped      = แถวที่ข้าม [{ row, kind, reason, empId?, fullname?, date? }]
 //     missingUsers = รหัสที่ยังไม่มีบัญชี [{ empId, fullname, rows, saved }]
+//     dateNotes    = [วันที่ทน] คำเตือนเรื่องวันที่ในไฟล์ [{ level: 'info' | 'warn', text }]
 //     onReset      = กด "นำเข้าไฟล์ใหม่"
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronRight,
-  Users, Clock, Wallet, CalendarCheck, Info, LayoutList,
+  Users, Clock, Wallet, CalendarCheck, Info, LayoutList, CalendarClock,
 } from "lucide-react";
 
 const WEEKDAY_TH = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
@@ -216,7 +217,7 @@ const PersonDays = ({ person }) => {
   );
 };
 
-export default function ImportResult({ summary, data, skipped, missingUsers, onReset }) {
+export default function ImportResult({ summary, data, skipped, missingUsers, dateNotes = [], onReset }) {
   const people = useMemo(() => groupByPerson(data, skipped), [data, skipped]);
   const importedMonths = useMemo(() => monthsInData(data), [data]);   // [สรุปรายเดือน]
   const [openIds, setOpenIds] = useState(() => new Set());
@@ -274,6 +275,31 @@ export default function ImportResult({ summary, data, skipped, missingUsers, onR
         )}
         {ruleSkips > 0 && <span className="text-gray-400">· ข้ามตามกฎของระบบ {fmtNum(ruleSkips)} รายการ</span>}
       </p>
+
+      {/* ── [วันที่ทน] ผลตรวจวันที่ทั้งไฟล์ (แบบ เดือน/วัน, ปน 2 แบบ, แถวที่น่าจะพิมพ์สลับ) ── */}
+      {dateNotes.length > 0 && (
+        <div className={`mb-6 p-4 rounded-xl border ${dateNotes.some((n) => n.level === "warn")
+          ? "bg-amber-50 border-amber-200" : "bg-sky-50 border-sky-200"}`}>
+          <div className="flex items-start gap-2">
+            <CalendarClock className={`shrink-0 mt-0.5 ${dateNotes.some((n) => n.level === "warn") ? "text-amber-600" : "text-sky-600"}`} size={18} />
+            <div>
+              <p className={`font-semibold text-sm ${dateNotes.some((n) => n.level === "warn") ? "text-amber-800" : "text-sky-800"}`}>
+                ตรวจวันที่ในไฟล์
+              </p>
+              <ul className="mt-1 space-y-1">
+                {dateNotes.map((n, i) => (
+                  <li key={i} className={`text-xs flex items-start gap-1.5 ${n.level === "warn" ? "text-amber-800" : "text-sky-700"}`}>
+                    {n.level === "warn"
+                      ? <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                      : <Info size={13} className="shrink-0 mt-0.5" />}
+                    <span>{n.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── [ยังไม่มีบัญชี] รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ — แค่แจ้งให้รู้ (บัญชีมาจาก SSO) ── */}
       {missingUsers.length > 0 && (

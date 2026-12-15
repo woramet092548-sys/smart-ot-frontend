@@ -32,6 +32,7 @@ const ImportExcel = () => {
   const [summary, setSummary] = useState({ total: 0, inserted: 0, updated: 0, skipped: 0 });
   const [skippedRows, setSkippedRows] = useState([]);
   const [missingUsers, setMissingUsers] = useState([]);   // [ยังไม่มีบัญชี] [{ empId, fullname, rows, saved }]
+  const [dateNotes, setDateNotes] = useState([]);         // [วันที่ทน] คำเตือนเรื่องวันที่ในไฟล์ [{ level, text }]
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [showHistory, setShowHistory] = useState(true);
@@ -74,6 +75,7 @@ const ImportExcel = () => {
       setSummary(sum);
       setSkippedRows(response.data.skipped || []);
       setMissingUsers(response.data.missingUsers || []);   // [ยังไม่มีบัญชี]
+      setDateNotes(response.data.dateCheck?.notes || []);   // [วันที่ทน]
       setStep(2);
       fetchHistory();
     } catch (err) {
@@ -87,6 +89,7 @@ const ImportExcel = () => {
     setPreviewData([]);
     setSkippedRows([]);
     setMissingUsers([]);
+    setDateNotes([]);
     setErrorMsg("");
     setStep(0);
     const input = document.getElementById("file-upload");
@@ -169,6 +172,7 @@ const ImportExcel = () => {
                 data={previewData}
                 skipped={skippedRows}
                 missingUsers={missingUsers}
+                dateNotes={dateNotes}
                 onReset={resetProcess}
               />
             </motion.div>
