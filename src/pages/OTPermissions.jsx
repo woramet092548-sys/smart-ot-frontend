@@ -21,7 +21,8 @@ import {
   Calendar,
   XCircle,
   RotateCcw,
-  Filter
+  Filter,
+  Lock,   // [สรุปรายเดือน] ไอคอน "ส่งอนุมัติแล้ว"
 } from "lucide-react";
 
 export default function OTPermissions() {
@@ -328,6 +329,8 @@ function DailyTab() {
   const getToken = () => localStorage.getItem("token");
 
   const HR_CANCEL_STATUS = 'ยกเลิกโดย HR';
+  // [สรุปรายเดือน] ยกเลิกได้เฉพาะรายการที่ยังไม่ส่งอนุมัติ (ตรงกับ backend — CANCELLABLE_STATUSES ใน ot.controller.js)
+  const CANCELLABLE_STATUSES = ['รอยืนยัน', 'รออนุมัติ', 'รอดำเนินการ', 'pending'];
 
   const load = async () => {
     setLoading(true);
@@ -636,7 +639,7 @@ function DailyTab() {
                             <RotateCcw size={14} />
                             คืนค่า
                           </button>
-                        ) : (
+                        ) : CANCELLABLE_STATUSES.includes(r.status) ? (
                           <button
                             onClick={() => handleCancel(r)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs font-bold transition-all"
@@ -645,6 +648,15 @@ function DailyTab() {
                             <XCircle size={14} />
                             ยกเลิก
                           </button>
+                        ) : (
+                          // [สรุปรายเดือน] ส่งอนุมัติแล้ว → ไม่มีปุ่มยกเลิก (ต้องให้ผู้อนุมัติตีกลับจนเป็น 'รอยืนยัน' ก่อน)
+                          <span
+                            className="inline-flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap"
+                            title='ส่งอนุมัติแล้ว — ถ้าต้องยกเลิก ให้ผู้อนุมัติ "ตีกลับ" จนเป็น "รอยืนยัน" ก่อน'
+                          >
+                            <Lock size={12} />
+                            ส่งอนุมัติแล้ว
+                          </span>
                         )}
                       </td>
                     </tr>

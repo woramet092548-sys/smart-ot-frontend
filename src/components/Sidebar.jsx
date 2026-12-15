@@ -29,6 +29,7 @@ import {
   Briefcase,        // กลุ่มโอที
   CalendarRange,    // กลุ่มจัดการรายวัน
   ClipboardList,  // ภาระงาน
+  LayoutList,     // [สรุปรายเดือน]
 } from "lucide-react";
 
 const roleLabel = (role) => {
@@ -59,6 +60,7 @@ const buildMenu = (role) => {
     items: [
       { name: "โอทีของฉัน", path: "/my-ot", icon: <Calendar size={16} /> },
       { name: "ภาระงาน", path: "/duty-report", icon: <ClipboardList size={16} /> }, // [Phase D]
+      has(["hr", "finance", "admin"]) && { name: "สรุป OT รายเดือน", path: "/ot-summary", icon: <LayoutList size={16} /> }, // [สรุปรายเดือน]
       has(["supervisor", "admin"]) && { name: "อนุมัติ OT", path: "/approve-ot", icon: <CheckSquare size={16} /> },
       has(["finance", "admin"]) && { name: "อนุมัติ (การเงิน)", path: "/finance-approve", icon: <CheckSquare size={16} /> },
       has(["admin"]) && { name: "อนุมัติ (ผอ.)", path: "/admin-approve", icon: <CheckSquare size={16} /> },

@@ -28,6 +28,7 @@ import SpecialEvents from "./pages/SpecialEvents";    // [Phase 2.4]
 import DutyReport from "./pages/DutyReport";          // [Phase D]
 import AdminApproveOT from "./pages/AdminApproveOT";
 import Profile from "./pages/Profile";                // [โปรไฟล์]
+import MonthlyOTSummary from "./pages/MonthlyOTSummary";   // [สรุปรายเดือน]
 
 export default function App() {
   const location = useLocation();
@@ -108,6 +109,11 @@ export default function App() {
               {/* [Phase 2.4] กิจกรรมพิเศษ */}
               <Route path="/special-events" element={
                 <ProtectedRoute roles={["hr", "admin"]}><SpecialEvents /></ProtectedRoute>
+              } />
+
+              {/* [สรุปรายเดือน] HR / การเงิน / ผอ. (การเงินดูอย่างเดียว — ปุ่มยกเลิก/คืนค่าเห็นเฉพาะ HR, ผอ.) */}
+              <Route path="/ot-summary" element={
+                <ProtectedRoute roles={["hr", "finance", "admin"]}><MonthlyOTSummary /></ProtectedRoute>
               } />
 
               {/* การเงิน */}

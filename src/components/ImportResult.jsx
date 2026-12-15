@@ -10,9 +10,10 @@
 //     missingUsers = รหัสที่ยังไม่มีบัญชี [{ empId, fullname, rows, saved }]
 //     onReset      = กด "นำเข้าไฟล์ใหม่"
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronRight,
-  Users, Clock, Wallet, CalendarCheck, Info,
+  Users, Clock, Wallet, CalendarCheck, Info, LayoutList,
 } from "lucide-react";
 
 const WEEKDAY_TH = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
@@ -27,6 +28,17 @@ const formatDayThai = (iso) => {
 };
 
 const fmtNum = (n) => Number(n || 0).toLocaleString("th-TH");
+
+// [สรุปรายเดือน] เดือนที่อยู่ในไฟล์ที่เพิ่งนำเข้า (จากแถวที่บันทึกแล้ว) → ทำปุ่ม "ดูสรุป OT เดือนนี้"
+const MONTH_SHORT_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const monthsInData = (data) => {
+  const set = new Map();
+  for (const r of data) {
+    const [y, m] = String(r["วันที่"] || "").substring(0, 10).split("-").map(Number);
+    if (y && m) set.set(`${y}-${m}`, { year: y, month: m });
+  }
+  return [...set.values()].sort((a, b) => b.year - a.year || b.month - a.month);
+};
 
 // ป้ายของแถวที่ข้าม (ตาม kind ที่ backend ส่งมา)
 const KIND_BADGE = {
@@ -206,6 +218,7 @@ const PersonDays = ({ person }) => {
 
 export default function ImportResult({ summary, data, skipped, missingUsers, onReset }) {
   const people = useMemo(() => groupByPerson(data, skipped), [data, skipped]);
+  const importedMonths = useMemo(() => monthsInData(data), [data]);   // [สรุปรายเดือน]
   const [openIds, setOpenIds] = useState(() => new Set());
   const [showAllProblems, setShowAllProblems] = useState(false);
 
@@ -324,7 +337,15 @@ export default function ImportResult({ summary, data, skipped, missingUsers, onR
             <Info size={14} /> กดที่ชื่อเพื่อดูรายวัน · วันที่ไม่มี OT ซ่อนไว้ก่อน (ยังบันทึกในระบบครบ)
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {/* [สรุปรายเดือน] ไปหน้าสรุปของเดือนในไฟล์ (เห็นสถานะอนุมัติ + ยอดรวมทั้งเดือน ไม่ใช่แค่ไฟล์นี้) */}
+          {importedMonths.slice(0, 3).map((m) => (
+            <Link key={`${m.year}-${m.month}`} to={`/ot-summary?year=${m.year}&month=${m.month}`}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm flex items-center gap-1.5 shadow-sm">
+              <LayoutList size={16} />
+              ดูสรุป OT เดือน {MONTH_SHORT_TH[m.month - 1]} {m.year + 543}
+            </Link>
+          ))}
           {people.length > 0 && (
             <button onClick={toggleAll}
               className="px-4 py-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 font-medium text-sm">
