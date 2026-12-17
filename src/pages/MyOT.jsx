@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import PageTransition from "../components/PageTransition";
 import { useAuth } from "../context/AuthContext";
 import { API_BASE } from "../utils/api"; // [deploy] ที่อยู่ API จากไฟล์ .env (เดิมเขียน localhost:5000 ตายตัว)
-import { getHolidayName, getDayOffLabel } from "../utils/holidays"; // [Phase 3.1]
+import { getHolidayName, getDayOffLabel, useHolidays } from "../utils/holidays"; // [Phase 3.1] [ปฏิทิน HR] วันหยุดจาก API
 import {
   ChevronLeft,
   ChevronRight,
@@ -32,6 +32,7 @@ const OT_RULE = {
 };
 
 export default function MyOT() {
+  useHolidays();   // [ปฏิทิน HR] โหลดวันหยุดจาก API แล้ววาดปฏิทินใหม่เมื่อโหลดเสร็จ
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());

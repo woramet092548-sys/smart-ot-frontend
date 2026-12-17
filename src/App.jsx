@@ -24,7 +24,8 @@ import Signature from "./pages/Signature";
 import ImportExcel from "./pages/ImportExcel";
 import OTPermissions from "./pages/OTPermissions";   // [Phase 2.1]
 import ShiftSchedule from "./pages/ShiftSchedule";    // [Phase 2.2]
-import SpecialEvents from "./pages/SpecialEvents";    // [Phase 2.4]
+// [ปฏิทิน HR] หน้า "กิจกรรมพิเศษ" เดิม (pages/SpecialEvents.jsx) รวมเข้าปฏิทิน HR แล้ว — เก็บไฟล์ไว้แต่ไม่ได้ใช้
+import HRCalendar from "./pages/HRCalendar";        // [ปฏิทิน HR]
 import DutyReport from "./pages/DutyReport";          // [Phase D]
 import AdminApproveOT from "./pages/AdminApproveOT";
 import Profile from "./pages/Profile";                // [โปรไฟล์]
@@ -106,10 +107,11 @@ export default function App() {
                 <ProtectedRoute roles={["hr", "admin"]}><OTPermissions /></ProtectedRoute>
               } />
 
-              {/* [Phase 2.4] กิจกรรมพิเศษ */}
-              <Route path="/special-events" element={
-                <ProtectedRoute roles={["hr", "admin"]}><SpecialEvents /></ProtectedRoute>
+              {/* [ปฏิทิน HR] วันหยุด/วันทำงานพิเศษ + กิจกรรมพิเศษรายคน (แทนหน้า "กิจกรรมพิเศษ" เดิม) */}
+              <Route path="/hr-calendar" element={
+                <ProtectedRoute roles={["hr", "admin"]}><HRCalendar /></ProtectedRoute>
               } />
+              <Route path="/special-events" element={<Navigate to="/hr-calendar" replace />} />
 
               {/* [สรุปรายเดือน] HR / การเงิน / ผอ. (การเงินดูอย่างเดียว — ปุ่มยกเลิก/คืนค่าเห็นเฉพาะ HR, ผอ.) */}
               <Route path="/ot-summary" element={

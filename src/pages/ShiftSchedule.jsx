@@ -6,11 +6,12 @@ import {
   CalendarPlus, X, Trash2, Check, Loader2, StickyNote
 } from "lucide-react";
 import api from "../utils/api";
-import { getHolidayName } from "../utils/holidays"; // [วันหยุด] ไฟล์กลาง
+import { getHolidayName, useHolidays } from "../utils/holidays"; // [วันหยุด] ไฟล์กลาง [ปฏิทิน HR] จาก API
 
 // [วันหยุด] ใช้รายการกลางจาก utils/holidays.js (อิงปีจริง) แทนรายการเดิมที่ฝังไว้ในหน้านี้ (วันที่ไม่ตรงปี)
 
 export default function ShiftSchedule() {
+  useHolidays();   // [ปฏิทิน HR] โหลดวันหยุดจาก API แล้ววาดปฏิทินใหม่เมื่อโหลดเสร็จ
   const now = new Date();
   const [currentMonth, setCurrentMonth] = useState(now.getMonth() + 1);
   const [currentYear, setCurrentYear] = useState(now.getFullYear());

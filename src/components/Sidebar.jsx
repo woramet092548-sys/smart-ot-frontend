@@ -21,7 +21,7 @@ import {
   UserCircle,
   ToggleRight,
   CalendarClock,    // [Phase 2.2] จัดตาราง OT
-  CalendarHeart,    // [Phase 2.4] กิจกรรมพิเศษ
+  CalendarDays,     // [ปฏิทิน HR] (แทนไอคอนกิจกรรมพิเศษเดิม)
   ChevronLeft,      // [Phase 2.8] ปุ่มยุบ sidebar
   ChevronDown,      // [Phase 2.8] ปุ่ม dropdown
   FileText,         // ReportPage
@@ -76,7 +76,7 @@ const buildMenu = (role) => {
     icon: <CalendarRange size={18} />,
     items: [
       has(["supervisor", "admin"]) && { name: "จัดตาราง OT", path: "/shift-schedule", icon: <CalendarClock size={16} /> },
-      has(["hr", "admin"]) && { name: "กิจกรรมพิเศษ", path: "/special-events", icon: <CalendarHeart size={16} /> },
+      has(["hr", "admin"]) && { name: "ปฏิทิน HR", path: "/hr-calendar", icon: <CalendarDays size={16} /> }, // [ปฏิทิน HR] แทน "กิจกรรมพิเศษ"
     ].filter(Boolean),
   };
   if (calGroup.items.length > 0) menu.push(calGroup);
