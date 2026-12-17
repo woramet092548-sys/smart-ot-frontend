@@ -3,10 +3,14 @@
 //   ข้อมูลจาก GET /upload/history: import_date, import_time, total_records, people, work_months,
 //   ot_count, total_hours, total_amount — people / work_months มีเฉพาะ backend ใหม่
 //   (ถ้ายังไม่ได้ deploy backend ป้ายจำนวนคน + เดือน + ปุ่มไปหน้าสรุปจะซ่อนเอง)
+// [บันทึกการนำเข้า] source = 'log' (ตาราง import_logs: 1 แถว = กดนำเข้า 1 ครั้ง มีชื่อไฟล์ ผู้นำเข้า ใหม่/อัปเดต/ไม่เปลี่ยน)
+//   is_legacy = 1 → ประวัติเก่าที่ย้ายมา (ไม่มีชื่อไฟล์) / source = 'records' → ยังไม่ได้รัน SQL (วิธีเดิม)
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { History, ChevronRight, Users, CalendarDays, ArrowRight, Clock, Inbox } from "lucide-react";
+import {
+  History, ChevronRight, Users, CalendarDays, ArrowRight, Clock, Inbox, FileSpreadsheet, Info,
+} from "lucide-react";
 import { fmtNum, formatDateThaiShort, formatMonthThai } from "../utils/ot-format";
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -17,6 +21,7 @@ const Chip = ({ icon: Icon, tone = "slate", children }) => {
     slate: "bg-slate-100 text-slate-600",
     emerald: "bg-emerald-50 text-emerald-700",
     indigo: "bg-indigo-50 text-indigo-700",
+    rose: "bg-rose-50 text-rose-700",
   };
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap ${tones[tone]}`}>
@@ -30,6 +35,9 @@ const HistoryItem = ({ row, index, latest, last, maxHours }) => {
   const months = String(row.work_months || "").split(",").filter(Boolean);
   const hours = Number(row.total_hours || 0);
   const barPct = maxHours > 0 ? Math.max(4, (hours / maxHours) * 100) : 0;
+  const logged = row.source === "log" && !Number(row.is_legacy);   // [บันทึกการนำเข้า] มีรายละเอียดครบ
+  const saved = Number(row.saved ?? row.total_records ?? 0);
+  const allSame = logged && saved > 0 && Number(row.unchanged) === saved;
 
   return (
     <motion.li
@@ -57,6 +65,18 @@ const HistoryItem = ({ row, index, latest, last, maxHours }) => {
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">ล่าสุด</span>
               )}
             </p>
+            {/* [บันทึกการนำเข้า] ชื่อไฟล์ + ผู้นำเข้า (ประวัติเก่าไม่มีข้อมูลนี้) */}
+            {logged ? (
+              <p className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                <FileSpreadsheet size={13} className="shrink-0 text-emerald-500" />
+                <span className="truncate max-w-[calc(100%-1.25rem)]" title={row.file_name || ""}>{row.file_name || "ไม่ทราบชื่อไฟล์"}</span>
+                {(row.imported_by_name || row.imported_by) && (
+                  <span className="text-slate-400 whitespace-nowrap">· โดย {row.imported_by_name || row.imported_by}</span>
+                )}
+              </p>
+            ) : row.source === "log" && (
+              <p className="text-[11px] text-slate-400 mt-1">ประวัติเก่า (ก่อนเริ่มบันทึกการนำเข้า) — ไม่มีชื่อไฟล์/ผู้นำเข้า</p>
+            )}
             {months.length > 0 && (
               <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
                 <CalendarDays size={13} className="shrink-0" />
@@ -69,14 +89,29 @@ const HistoryItem = ({ row, index, latest, last, maxHours }) => {
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {row.people != null && <Chip icon={Users} tone="indigo">{fmtNum(row.people)} คน</Chip>}
-          <Chip>บันทึก {fmtNum(row.total_records)} รายการ</Chip>
-          <Chip tone="emerald">มี OT {fmtNum(row.ot_count)} รายการ</Chip>
+          <Chip tone="emerald">มี OT {fmtNum(row.ot_days ?? row.ot_count)} วัน</Chip>
           <span className="inline-flex items-center gap-2 ml-1 text-xs font-semibold text-slate-600 tabular-nums">
             <span className="w-16 sm:w-24 h-1.5 rounded-full bg-slate-100 overflow-hidden">
               <span className="block h-full rounded-full bg-indigo-300" style={{ width: `${barPct}%` }} />
             </span>
             {fmtNum(hours)} ชม.
           </span>
+        </div>
+
+        {/* [บันทึกการนำเข้า] ผลการบันทึก: ใหม่ / อัปเดต / ไม่เปลี่ยน + สิ่งที่ต้องตรวจ */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          {logged ? (
+            <>
+              <span>
+                บันทึก {fmtNum(saved)} รายการ — ใหม่ {fmtNum(row.inserted)} · อัปเดต {fmtNum(row.updated)} · ไม่เปลี่ยน {fmtNum(row.unchanged)}
+                {allSame && <span className="text-slate-400"> (ข้อมูลเหมือนเดิมทั้งหมด)</span>}
+              </span>
+              {Number(row.needs_check) > 0 && <Chip tone="rose">ต้องตรวจ {fmtNum(row.needs_check)} แถว</Chip>}
+              {Number(row.missing_codes) > 0 && <Chip>ไม่พบรหัสในระบบ {fmtNum(row.missing_codes)}</Chip>}
+            </>
+          ) : (
+            <span>บันทึกใหม่ {fmtNum(saved)} รายการ</span>
+          )}
         </div>
 
         {/* ปุ่มไปหน้าสรุป OT รายเดือน (1 ปุ่มต่อ 1 เดือนที่อยู่ในไฟล์) */}
@@ -120,12 +155,14 @@ const ImportHistory = ({ items = [], loading = false }) => {
   const [open, setOpen] = useState(true);
   const maxHours = items.reduce((mx, r) => Math.max(mx, Number(r.total_hours || 0)), 0);
   const latest = items[0];
+  const oldMode = items.some((r) => r.source === "records");   // [บันทึกการนำเข้า] ยังไม่ได้รัน SQL
 
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
       className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 p-6 text-left hover:bg-gray-50/60 transition-colors">
+        className="w-full flex items-center justify-between gap-3 p-6 text-left hover:bg-gray-50/60 transition-colors
+          focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-200">
         <div className="flex items-center gap-3 min-w-0">
           <div className="p-2 bg-indigo-50 rounded-xl shrink-0">
             <History className="text-indigo-500" size={22} />
@@ -156,12 +193,20 @@ const ImportHistory = ({ items = [], loading = false }) => {
                   <p className="text-gray-400 font-medium">ยังไม่มีประวัติการนำเข้าข้อมูล</p>
                 </div>
               ) : (
+                <>
+                {oldMode && (
+                  <p className="mb-3 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 flex items-start gap-1.5">
+                    <Info size={14} className="shrink-0 mt-0.5" />
+                    ประวัติยังเป็นแบบเดิม (ยังไม่ได้รันไฟล์ SQL บันทึกการนำเข้า) — นำเข้าไฟล์เดิมซ้ำจะไม่ขึ้นการ์ดใหม่
+                  </p>
+                )}
                 <ol>
                   {items.map((row, i) => (
                     <HistoryItem key={row.batch_key || `${row.import_date}-${row.import_time}-${i}`} row={row} index={i}
                       latest={i === 0} last={i === items.length - 1} maxHours={maxHours} />
                   ))}
                 </ol>
+                </>
               )}
             </div>
           </motion.div>

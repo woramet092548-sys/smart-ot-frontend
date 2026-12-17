@@ -37,12 +37,14 @@ export const HoursBar = ({ hours, holiday, muted }) => (
 );
 
 // ── การ์ด 1 คน (หัวการ์ดกดเปิด/ปิด) ──
+//   [กรอบโฟกัส] ใช้กรอบฟ้าอ่อนแทนกรอบดำหนาของเบราว์เซอร์ (โผล่หลังกดคีย์บอร์ด) — ยังเห็นตอนใช้คีย์บอร์ด
 //   avatar = ข้อความในวงกลม (รหัสพนักงาน), title = ชื่อ, subtitle = บรรทัดรอง, right = ด้านขวา (ยอดเงิน/ป้าย)
 export const PersonCard = ({ open, onToggle, avatar, title, subtitle, right, children }) => (
   <div className={`rounded-2xl border bg-white transition-colors duration-200
     ${open ? "border-blue-200 shadow-sm" : "border-gray-200 hover:border-gray-300"}`}>
     <button type="button" onClick={onToggle} aria-expanded={open}
-      className="w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 md:gap-x-4 px-4 py-3 text-left rounded-2xl hover:bg-gray-50/60 transition-colors">
+      className="w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 md:gap-x-4 px-4 py-3 text-left rounded-2xl hover:bg-gray-50/60 transition-colors
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200">
       <motion.span animate={{ rotate: open ? 90 : 0 }} transition={{ duration: 0.25, ease: EASE }}
         className="text-gray-400 shrink-0 flex">
         <ChevronRight size={18} />
