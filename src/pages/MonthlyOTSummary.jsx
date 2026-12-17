@@ -7,18 +7,22 @@
 //   - HR / ผอ. ยกเลิก-คืนค่ารายวันได้ (เฉพาะรายการที่ยัง "รอยืนยัน") · การเงินดูอย่างเดียว
 //   ข้อมูลมาจาก API เดิม: GET /api/ot-records (รายวันทั้งเดือน) + GET /api/ot-records/months (รายการเดือน)
 //   เปิดตรงเดือนได้ด้วยลิงก์ /ot-summary?year=2026&month=2 (ปุ่มในหน้าผลนำเข้าใช้ลิงก์นี้)
+// [dropdown แบบ C] 17 ธ.ค. 69 — รายคนเปลี่ยนจากตารางเป็น "การ์ด + ไทม์ไลน์รายวัน" (components/OtTimeline.jsx)
+//   เปิด/ปิดแบบลื่น + ป้ายประเภทวัน (วันธรรมดา / วันหยุด · เสาร์ / วันหยุด · ชื่อวันหยุดจากปฏิทิน HR)
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutList, ChevronLeft, ChevronRight, ChevronDown, RefreshCw, Search,
+  LayoutList, ChevronLeft, ChevronRight, RefreshCw, Search,
   Users, CalendarCheck, Clock, Wallet, Loader2, XCircle, RotateCcw, Lock,
   Info, AlertTriangle, ArrowRight, CalendarSearch, X,
 } from "lucide-react";
 import PageTransition from "../components/PageTransition";
 import api from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+import { PersonCard, TimelineDay } from "../components/OtTimeline";   // [dropdown แบบ C]
+import { useHolidays } from "../utils/holidays";
 
 // ── ค่าคงที่ ──────────────────────────────────────────────
 const HR_CANCEL = "ยกเลิกโดย HR";
@@ -224,7 +228,7 @@ const ActionDialog = ({ dialog, onClose, onConfirm, busy }) => {
   );
 };
 
-// ── ตารางรายวันของพนักงาน 1 คน (เปิดจาก ▼) ──────────────────
+// ── รายวันของพนักงาน 1 คน (ไทม์ไลน์ — เปิดจากการ์ด) ──────────────────
 // วันที่ไม่มี OT (0 ชม.) ซ่อนไว้ก่อน — วันที่ HR ยกเลิกแสดงเสมอ
 const isQuietDay = (d) => d.hours <= 0 && d.status !== HR_CANCEL;
 
@@ -232,100 +236,67 @@ const PersonDays = ({ person, canEdit, busyId, onAction }) => {
   const [showAll, setShowAll] = useState(false);
   const quietCount = person.days.filter(isQuietDay).length;
   const days = showAll ? person.days : person.days.filter((d) => !isQuietDay(d));
-  const cols = canEdit ? 9 : 8;
+
+  const actionOf = (d) => {
+    if (!canEdit) return null;
+    const cancelled = d.status === HR_CANCEL;
+    if (busyId === d.id) return <Loader2 className="animate-spin text-slate-400" size={16} />;
+    if (cancelled) {
+      return (
+        <button onClick={() => onAction("restore", person, d)}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">
+          <RotateCcw size={13} /> คืนค่า
+        </button>
+      );
+    }
+    if (normStatus(d.status) === "รอยืนยัน") {
+      return (
+        <button onClick={() => onAction("cancel", person, d)}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold">
+          <XCircle size={13} /> ยกเลิก
+        </button>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap"
+        title='ส่งอนุมัติแล้ว — ถ้าต้องยกเลิก ให้ผู้อนุมัติ "ตีกลับ" จนเป็น "รอยืนยัน" ก่อน'>
+        <Lock size={12} /> ส่งอนุมัติแล้ว
+      </span>
+    );
+  };
 
   return (
-    <div className="px-4 md:px-8 py-4 bg-slate-50/70">
+    <div>
       {!person.hasAccount && (
         <p className="mb-3 text-xs text-orange-700 flex items-start gap-1.5">
           <AlertTriangle size={14} className="shrink-0 mt-0.5" />
           รหัสนี้ยังไม่มีบัญชีในระบบ (บัญชีมาจาก SSO ของมหาวิทยาลัย) จึงยังไม่มีใครกด "ยืนยันทั้งเดือน" ได้ — รายการจะค้างที่ "รอยืนยัน"
         </p>
       )}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-500">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium">วันที่</th>
-              <th className="px-3 py-2 text-center font-medium">เข้างาน</th>
-              <th className="px-3 py-2 text-center font-medium">ออกงาน</th>
-              <th className="px-3 py-2 text-center font-medium">ประเภท</th>
-              <th className="px-3 py-2 text-center font-medium">OT (ชม.)</th>
-              <th className="px-3 py-2 text-right font-medium">ยอดเงิน (฿)</th>
-              <th className="px-3 py-2 text-left font-medium">สถานะ</th>
-              <th className="px-3 py-2 text-left font-medium">ภาระงาน / หมายเหตุ</th>
-              {canEdit && <th className="px-3 py-2 text-center font-medium">จัดการ</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {days.length === 0 ? (
-              <tr>
-                <td colSpan={cols} className="px-3 py-4 text-center text-slate-400">ไม่มีวันที่มี OT ในเดือนนี้</td>
-              </tr>
-            ) : (
-              days.map((d) => {
-                const cancelled = d.status === HR_CANCEL;
-                const preConfirm = normStatus(d.status) === "รอยืนยัน";
-                return (
-                  <tr key={d.id} className={`border-t border-slate-100 ${cancelled ? "bg-slate-50 text-slate-400" : d.hours > 0 ? "" : "text-slate-400"}`}>
-                    <td className={`px-3 py-2 whitespace-nowrap ${cancelled ? "line-through" : ""}`}>{formatDayThai(d.date)}</td>
-                    <td className="px-3 py-2 text-center">{d.timeStart || "-"}</td>
-                    <td className="px-3 py-2 text-center">{d.timeEnd || "-"}</td>
-                    <td className="px-3 py-2 text-center">
-                      <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-medium whitespace-nowrap
-                        ${d.type === "วันหยุด" ? "bg-purple-100 text-purple-700" : "bg-blue-50 text-blue-700"}`}>
-                        {d.type || "-"}
-                      </span>
-                    </td>
-                    <td className={`px-3 py-2 text-center ${d.hours > 0 && !cancelled ? "font-semibold text-emerald-700" : ""}`}>
-                      {fmtNum(d.hours)}
-                    </td>
-                    <td className={`px-3 py-2 text-right ${d.total > 0 && !cancelled ? "font-semibold text-slate-800" : ""}`}>
-                      {fmtNum(d.total)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <StatusPill status={d.status} />
-                      {cancelled && d.approverName && (
-                        <span className="block mt-0.5 text-[11px] text-slate-400">โดย {d.approverName}</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 max-w-[260px]">
-                      <span className="block truncate text-xs text-slate-500" title={d.location || ""}>
-                        {d.location || "—"}
-                      </span>
-                    </td>
-                    {canEdit && (
-                      <td className="px-3 py-2 text-center">
-                        {busyId === d.id ? (
-                          <Loader2 className="mx-auto animate-spin text-slate-400" size={18} />
-                        ) : cancelled ? (
-                          <button onClick={() => onAction("restore", person, d)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">
-                            <RotateCcw size={13} /> คืนค่า
-                          </button>
-                        ) : preConfirm ? (
-                          <button onClick={() => onAction("cancel", person, d)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold">
-                            <XCircle size={13} /> ยกเลิก
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 whitespace-nowrap"
-                            title='ส่งอนุมัติแล้ว — ถ้าต้องยกเลิก ให้ผู้อนุมัติ "ตีกลับ" จนเป็น "รอยืนยัน" ก่อน'>
-                            <Lock size={12} /> ส่งอนุมัติแล้ว
-                          </span>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+      {days.length === 0 ? (
+        <p className="text-sm text-slate-400 py-1">ไม่มีวันที่มี OT ในเดือนนี้</p>
+      ) : (
+        days.map((d, i) => {
+          const cancelled = d.status === HR_CANCEL;
+          const noteParts = [];
+          if (cancelled && d.approverName) noteParts.push(`ยกเลิกโดย ${d.approverName}`);
+          if (d.location) noteParts.push(`ภาระงาน: ${d.location}`);
+          return (
+            <TimelineDay key={d.id} iso={d.date} last={i === days.length - 1}
+              timeStart={d.timeStart} timeEnd={d.timeEnd} recordType={d.type}
+              hours={d.hours} total={d.total}
+              dot={cancelled || d.hours <= 0 ? "muted" : "auto"}
+              muted={cancelled || d.hours <= 0} struck={cancelled}
+              badges={<StatusPill status={d.status} />}
+              action={actionOf(d)}
+              note={noteParts.length ? noteParts.join(" · ") : null}
+            />
+          );
+        })
+      )}
       {quietCount > 0 && (
         <button type="button" onClick={() => setShowAll(!showAll)}
-          className="mt-2 text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline">
+          className="mt-2 ml-6 text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline">
           {showAll ? "ซ่อนวันที่ไม่มี OT" : `แสดงวันที่ไม่มี OT (${quietCount} วัน)`}
         </button>
       )}
@@ -336,6 +307,7 @@ const PersonDays = ({ person, canEdit, busyId, onAction }) => {
 // ═══════════════════════════════════════════════════════════
 export default function MonthlyOTSummary() {
   const { user } = useAuth();
+  useHolidays();   // [dropdown แบบ C] ชื่อวันหยุดในป้ายประเภทวัน มาจากปฏิทิน HR
   const canEdit = ["hr", "admin"].includes(user?.role);   // การเงินดูอย่างเดียว
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -667,87 +639,51 @@ export default function MonthlyOTSummary() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto border border-gray-200 rounded-2xl">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 border-b text-sm text-gray-600">
-                      <th className="p-4 w-10"></th>
-                      <th className="p-4 font-semibold whitespace-nowrap">รหัสพนักงาน</th>
-                      <th className="p-4 font-semibold whitespace-nowrap">ชื่อ-นามสกุล</th>
-                      <th className="p-4 font-semibold text-center whitespace-nowrap">วันที่มี OT</th>
-                      <th className="p-4 font-semibold text-center whitespace-nowrap">OT (ชม.)</th>
-                      <th className="p-4 font-semibold text-right whitespace-nowrap">ยอดเงิน (฿)</th>
-                      <th className="p-4 font-semibold whitespace-nowrap">สถานะของเดือน</th>
-                      <th className="p-4 font-semibold whitespace-nowrap">หมายเหตุ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loading ? (
-                      <tr><td colSpan={8} className="p-12 text-center">
-                        <Loader2 className="mx-auto animate-spin text-blue-500" size={30} />
-                        <p className="text-sm text-gray-400 mt-2">กำลังโหลดข้อมูล...</p>
-                      </td></tr>
-                    ) : visible.length === 0 ? (
-                      <tr><td colSpan={8} className="p-10 text-center text-gray-400">
-                        {people.length === 0 ? `ไม่มีข้อมูล OT ในเดือน ${monthLabel(year, month)}` : "ไม่พบพนักงานตามตัวกรอง"}
-                      </td></tr>
-                    ) : (
-                      visible.map((p) => {
-                        const open = openIds.has(p.empId);
-                        return [
-                          <tr key={p.empId} onClick={() => toggle(p.empId)}
-                            className={`border-b cursor-pointer transition ${open ? "bg-blue-50/60" : "hover:bg-gray-50"}`}>
-                            <td className="p-4 text-gray-400">{open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</td>
-                            <td className="p-4 text-sm font-semibold text-gray-800">{p.empId}</td>
-                            <td className="p-4 text-sm text-gray-700">{p.fullname}</td>
-                            <td className="p-4 text-sm text-center text-gray-700">{fmtNum(p.otDays)}</td>
-                            <td className="p-4 text-sm text-center">
-                              <span className={`px-2 py-1 rounded-md font-bold text-xs ${p.hours > 0 ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                                {fmtNum(p.hours)} ชม.
-                              </span>
-                            </td>
-                            <td className="p-4 text-sm text-right font-semibold text-gray-800">{fmtNum(p.amount)}</td>
-                            <td className="p-4"><MonthStatusCell ms={p.monthStatus} /></td>
-                            <td className="p-4">
-                              <div className="flex flex-wrap gap-1">
-                                {!p.hasAccount && (
-                                  <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-orange-100 text-orange-700 whitespace-nowrap">ยังไม่มีบัญชี</span>
-                                )}
-                                {p.cancelled > 0 && (
-                                  <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200 text-slate-600 whitespace-nowrap">HR ยกเลิก {p.cancelled} วัน</span>
-                                )}
-                                {p.hasAccount && p.cancelled === 0 && <span className="text-xs text-gray-300">—</span>}
-                              </div>
-                            </td>
-                          </tr>,
-                          open && (
-                            <tr key={`${p.empId}-days`} className="border-b">
-                              <td colSpan={8} className="p-0">
-                                <PersonDays person={p} canEdit={canEdit} busyId={busyId}
-                                  onAction={(action, person, day) => setDialog({ action, person, day })} />
-                              </td>
-                            </tr>
-                          ),
-                        ];
-                      })
-                    )}
-                  </tbody>
-                  {!loading && visible.length > 0 && (
-                    <tfoot>
-                      <tr className="bg-gray-50 border-t-2 text-sm font-bold text-gray-800">
-                        <td className="p-4"></td>
-                        <td className="p-4" colSpan={2}>
-                          {filtered ? `รวมที่แสดง ${fmtNum(visible.length)} คน` : `รวมทั้งหน่วยงาน ${fmtNum(people.length)} คน`}
-                        </td>
-                        <td className="p-4 text-center">{fmtNum(visibleTotals.otDays)}</td>
-                        <td className="p-4 text-center">{fmtNum(visibleTotals.hours)} ชม.</td>
-                        <td className="p-4 text-right">{fmtNum(visibleTotals.amount)}</td>
-                        <td className="p-4" colSpan={2}></td>
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
-              </div>
+              {/* [dropdown แบบ C] 1 คน 1 การ์ด กดเพื่อเปิดไทม์ไลน์รายวัน */}
+              {loading ? (
+                <div className="p-12 text-center border border-gray-100 rounded-2xl">
+                  <Loader2 className="mx-auto animate-spin text-blue-500" size={30} />
+                  <p className="text-sm text-gray-400 mt-2">กำลังโหลดข้อมูล...</p>
+                </div>
+              ) : visible.length === 0 ? (
+                <div className="p-10 text-center text-gray-400 border border-gray-100 rounded-2xl">
+                  {people.length === 0 ? `ไม่มีข้อมูล OT ในเดือน ${monthLabel(year, month)}` : "ไม่พบพนักงานตามตัวกรอง"}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {visible.map((p) => (
+                    <PersonCard key={p.empId} open={openIds.has(p.empId)} onToggle={() => toggle(p.empId)}
+                      avatar={p.empId} title={p.fullname}
+                      subtitle={`รหัส ${p.empId} · มี OT ${fmtNum(p.otDays)} วัน · ${fmtNum(p.hours)} ชม.`}
+                      right={
+                        <>
+                          {!p.hasAccount && (
+                            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-orange-100 text-orange-700 whitespace-nowrap">ยังไม่มีบัญชี</span>
+                          )}
+                          {p.cancelled > 0 && (
+                            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200 text-slate-600 whitespace-nowrap">HR ยกเลิก {p.cancelled} วัน</span>
+                          )}
+                          <MonthStatusCell ms={p.monthStatus} />
+                          <span className={`text-base font-bold tabular-nums ${p.amount > 0 ? "text-gray-800" : "text-gray-400"}`}>
+                            {fmtNum(p.amount)} ฿
+                          </span>
+                        </>
+                      }>
+                      <PersonDays person={p} canEdit={canEdit} busyId={busyId}
+                        onAction={(action, person, day) => setDialog({ action, person, day })} />
+                    </PersonCard>
+                  ))}
+                  {/* แถวรวมท้ายรายการ */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 rounded-2xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-800">
+                    <span>{filtered ? `รวมที่แสดง ${fmtNum(visible.length)} คน` : `รวมทั้งหน่วยงาน ${fmtNum(people.length)} คน`}</span>
+                    <span className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
+                      <span>{fmtNum(visibleTotals.otDays)} วันที่มี OT</span>
+                      <span className="text-emerald-700">{fmtNum(visibleTotals.hours)} ชม.</span>
+                      <span>{fmtNum(visibleTotals.amount)} ฿</span>
+                    </span>
+                  </div>
+                </div>
+              )}
               <p className="mt-3 text-xs text-gray-400">
                 ยอดเงินคิดจากทุกวันที่ยังไม่ถูกยกเลิก (รวมวันที่ยังไม่อนุมัติ) — ยอดที่เบิกจ่ายจริงดูที่เมนู "การเงิน" (เฉพาะที่ ผอ. อนุมัติแล้ว)
               </p>

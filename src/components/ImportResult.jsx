@@ -10,25 +10,17 @@
 //     missingUsers = รหัสที่ยังไม่มีบัญชี [{ empId, fullname, rows, saved }]
 //     dateNotes    = [วันที่ทน] คำเตือนเรื่องวันที่ในไฟล์ [{ level: 'info' | 'warn', text }]
 //     onReset      = กด "นำเข้าไฟล์ใหม่"
+// [dropdown แบบ C] 17 ธ.ค. 69 — เปลี่ยนจากตารางเป็น "การ์ดรายคน + ไทม์ไลน์รายวัน" (components/OtTimeline.jsx)
+//   เปิด/ปิดแบบลื่น + ป้ายประเภทวัน (วันธรรมดา / วันหยุด · เสาร์ / วันหยุด · ชื่อวันหยุด) — ข้อมูลและการนับยอดเหมือนเดิม
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronRight,
+  CheckCircle, AlertTriangle, XCircle,
   Users, Clock, Wallet, CalendarCheck, Info, LayoutList, CalendarClock,
 } from "lucide-react";
-
-const WEEKDAY_TH = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
-
-// "2026-02-02" → "จ. 2/2/2569" (คำนวณวันในสัปดาห์แบบ UTC กันเพี้ยนตามโซนเวลา)
-const formatDayThai = (iso) => {
-  if (!iso) return "-";
-  const [y, m, d] = String(iso).substring(0, 10).split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  const wd = WEEKDAY_TH[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  return `${wd} ${d}/${m}/${y + 543}`;
-};
-
-const fmtNum = (n) => Number(n || 0).toLocaleString("th-TH");
+import { PersonCard, TimelineDay } from "./OtTimeline";
+import { fmtNum, formatDayThai } from "../utils/ot-format";
+import { useHolidays } from "../utils/holidays";
 
 // [สรุปรายเดือน] เดือนที่อยู่ในไฟล์ที่เพิ่งนำเข้า (จากแถวที่บันทึกแล้ว) → ทำปุ่ม "ดูสรุป OT เดือนนี้"
 const MONTH_SHORT_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -126,87 +118,53 @@ const groupByPerson = (data, skipped) => {
 // แถวรายวัน "ที่ซ่อนไว้ก่อน" = บันทึกแล้วแต่ไม่มี OT + ไม่มีเวลาสแกน
 const isQuietDay = (day) => (day.kind ? day.kind === "no_scan" : day.hours <= 0);
 
-// ── ตารางรายวันของพนักงาน 1 คน (เปิดจาก ▼) ──
+// ── รายวันของพนักงาน 1 คน (ไทม์ไลน์ — เปิดจากการ์ด) ──
 const PersonDays = ({ person }) => {
   const [showAll, setShowAll] = useState(false);
   const quietCount = person.days.filter(isQuietDay).length;
   const days = showAll ? person.days : person.days.filter((d) => !isQuietDay(d));
 
   return (
-    <div className="px-4 md:px-8 py-4 bg-gray-50/70">
-      <div className="overflow-x-auto rounded-lg border bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium">วันที่</th>
-              <th className="px-3 py-2 text-center font-medium">เข้างาน</th>
-              <th className="px-3 py-2 text-center font-medium">ออกงาน</th>
-              <th className="px-3 py-2 text-center font-medium">ประเภท</th>
-              <th className="px-3 py-2 text-center font-medium">OT (ชม.)</th>
-              <th className="px-3 py-2 text-right font-medium">ยอดเงิน (฿)</th>
-              <th className="px-3 py-2 text-left font-medium">ผล</th>
-            </tr>
-          </thead>
-          <tbody>
-            {days.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-4 text-center text-gray-400">
-                  ไม่มีวันที่มี OT ในไฟล์นี้
-                </td>
-              </tr>
-            ) : (
-              days.map((d, i) =>
-                d.kind ? (
-                  // แถวที่ข้าม
-                  <tr key={i} className="border-t">
-                    <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{formatDayThai(d.date)}</td>
-                    <td className="px-3 py-2 text-center text-gray-300" colSpan={5}>—</td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge cls={KIND_BADGE[d.kind]?.cls || "bg-gray-100 text-gray-500"}>
-                          {KIND_BADGE[d.kind]?.label || d.kind}
-                        </Badge>
-                        {d.kind !== "no_scan" && <span className="text-xs text-gray-500">{d.reason} (แถว {d.row})</span>}
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  // แถวที่บันทึกแล้ว
-                  <tr key={i} className={`border-t ${d.hours > 0 ? "" : "text-gray-400"}`}>
-                    <td className="px-3 py-2 whitespace-nowrap">{formatDayThai(d.date)}</td>
-                    <td className="px-3 py-2 text-center">{d.timeStart || "-"}</td>
-                    <td className="px-3 py-2 text-center">{d.timeEnd || "-"}</td>
-                    <td className="px-3 py-2 text-center">
-                      <Badge cls={d.type === "วันหยุด" ? "bg-purple-100 text-purple-700" : "bg-blue-50 text-blue-700"}>
-                        {d.type || "-"}
-                      </Badge>
-                    </td>
-                    <td className={`px-3 py-2 text-center ${d.hours > 0 ? "font-semibold text-emerald-700" : ""}`}>
-                      {fmtNum(d.hours)}
-                    </td>
-                    <td className={`px-3 py-2 text-right ${d.total > 0 ? "font-semibold text-gray-800" : ""}`}>
-                      {fmtNum(d.total)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge cls={STATUS_BADGE[d.status]?.cls || "bg-gray-100 text-gray-500"}>
-                          {STATUS_BADGE[d.status]?.label || "-"}
-                        </Badge>
-                        {d.dup && <span className="text-xs text-amber-700">ซ้ำในไฟล์ (นับครั้งเดียว)</span>}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              )
-            )}
-          </tbody>
-        </table>
-      </div>
+    <div>
+      {days.length === 0 ? (
+        <p className="text-sm text-gray-400 py-1">ไม่มีวันที่มี OT ในไฟล์นี้</p>
+      ) : (
+        days.map((d, i) =>
+          d.kind ? (
+            // แถวที่ข้าม
+            <TimelineDay key={i} iso={d.date} last={i === days.length - 1}
+              dot={d.kind === "error" ? "error" : d.kind === "incomplete" ? "warn" : "muted"}
+              muted={d.kind === "no_scan"}
+              badges={
+                <Badge cls={KIND_BADGE[d.kind]?.cls || "bg-gray-100 text-gray-500"}>
+                  {KIND_BADGE[d.kind]?.label || d.kind}
+                </Badge>
+              }
+              note={d.kind !== "no_scan" ? `${d.reason} (แถว ${d.row})` : null}
+            />
+          ) : (
+            // แถวที่บันทึกแล้ว
+            <TimelineDay key={i} iso={d.date} last={i === days.length - 1}
+              timeStart={d.timeStart} timeEnd={d.timeEnd} recordType={d.type}
+              hours={d.hours} total={d.total}
+              dot={d.hours > 0 ? "auto" : "muted"} muted={d.hours <= 0}
+              badges={
+                <>
+                  <Badge cls={STATUS_BADGE[d.status]?.cls || "bg-gray-100 text-gray-500"}>
+                    {STATUS_BADGE[d.status]?.label || "-"}
+                  </Badge>
+                  {d.dup && <span className="text-xs text-amber-700">ซ้ำในไฟล์ (นับครั้งเดียว)</span>}
+                </>
+              }
+            />
+          )
+        )
+      )}
       {quietCount > 0 && (
         <button
           type="button"
           onClick={() => setShowAll(!showAll)}
-          className="mt-2 text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline"
+          className="mt-2 ml-6 text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline"
         >
           {showAll
             ? "ซ่อนวันที่ไม่มี OT / ไม่มีเวลาสแกน"
@@ -218,6 +176,7 @@ const PersonDays = ({ person }) => {
 };
 
 export default function ImportResult({ summary, data, skipped, missingUsers, dateNotes = [], onReset }) {
+  useHolidays();   // [dropdown แบบ C] ชื่อวันหยุดในป้ายประเภทวัน มาจากปฏิทิน HR
   const people = useMemo(() => groupByPerson(data, skipped), [data, skipped]);
   const importedMonths = useMemo(() => monthsInData(data), [data]);   // [สรุปรายเดือน]
   const [openIds, setOpenIds] = useState(() => new Set());
@@ -385,79 +344,39 @@ export default function ImportResult({ summary, data, skipped, missingUsers, dat
         </div>
       </div>
 
-      {/* ── ตารางรายคน: 1 คน 1 แถว + ▼ ดูรายวัน ── */}
-      <div className="overflow-x-auto border rounded-xl">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 border-b text-sm text-gray-600">
-              <th className="p-4 w-10"></th>
-              <th className="p-4 font-semibold whitespace-nowrap">รหัสพนักงาน</th>
-              <th className="p-4 font-semibold whitespace-nowrap">ชื่อ-นามสกุล</th>
-              <th className="p-4 font-semibold text-center whitespace-nowrap">วันที่มี OT</th>
-              <th className="p-4 font-semibold text-center whitespace-nowrap">OT (ชม.)</th>
-              <th className="p-4 font-semibold text-right whitespace-nowrap">ยอดเงิน (฿)</th>
-              <th className="p-4 font-semibold whitespace-nowrap">หมายเหตุ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {people.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-400">ไม่พบข้อมูลพนักงานในไฟล์</td>
-              </tr>
-            ) : (
-              people.map((p) => {
-                const open = openIds.has(p.empId);
-                return [
-                  <tr key={p.empId} onClick={() => toggle(p.empId)}
-                    className={`border-b cursor-pointer transition ${open ? "bg-emerald-50/60" : "hover:bg-gray-50"}`}>
-                    <td className="p-4 text-gray-400">
-                      {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                    </td>
-                    <td className="p-4 text-sm font-semibold text-gray-800">{p.empId}</td>
-                    <td className="p-4 text-sm text-gray-700">{p.fullname}</td>
-                    <td className="p-4 text-sm text-center text-gray-700">{fmtNum(p.otDays)}</td>
-                    <td className="p-4 text-sm text-center">
-                      <span className={`px-2 py-1 rounded-md font-bold text-xs ${p.hours > 0 ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                        {fmtNum(p.hours)} ชม.
-                      </span>
-                    </td>
-                    <td className="p-4 text-sm text-right font-semibold text-gray-800">{fmtNum(p.amount)}</td>
-                    <td className="p-4">
-                      <div className="flex flex-wrap gap-1">
-                        {p.counts.incomplete > 0 && <Badge cls={KIND_BADGE.incomplete.cls}>สแกนไม่ครบ {p.counts.incomplete}</Badge>}
-                        {p.counts.error > 0 && <Badge cls={KIND_BADGE.error.cls}>ข้อมูลผิด {p.counts.error}</Badge>}
-                        {p.counts.rule > 0 && <Badge cls="bg-gray-200 text-gray-600">ข้าม {p.counts.rule}</Badge>}
-                        {p.counts.incomplete + p.counts.error + p.counts.rule === 0 && (
-                          <span className="text-xs text-gray-300">—</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>,
-                  open && (
-                    <tr key={`${p.empId}-days`} className="border-b">
-                      <td colSpan={7} className="p-0">
-                        <PersonDays person={p} />
-                      </td>
-                    </tr>
-                  ),
-                ];
-              })
-            )}
-          </tbody>
-          {people.length > 0 && (
-            <tfoot>
-              <tr className="bg-gray-50 border-t-2 text-sm font-bold text-gray-800">
-                <td className="p-4"></td>
-                <td className="p-4" colSpan={2}>รวม {fmtNum(people.length)} คน</td>
-                <td className="p-4 text-center">{fmtNum(totals.otDays)}</td>
-                <td className="p-4 text-center">{fmtNum(totals.hours)} ชม.</td>
-                <td className="p-4 text-right">{fmtNum(totals.amount)}</td>
-                <td className="p-4"></td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
+      {/* ── [dropdown แบบ C] รายคน: 1 คน 1 การ์ด กดเพื่อเปิดไทม์ไลน์รายวัน ── */}
+      {people.length === 0 ? (
+        <div className="p-8 text-center text-gray-400 border rounded-2xl">ไม่พบข้อมูลพนักงานในไฟล์</div>
+      ) : (
+        <div className="space-y-2">
+          {people.map((p) => (
+            <PersonCard key={p.empId} open={openIds.has(p.empId)} onToggle={() => toggle(p.empId)}
+              avatar={p.empId} title={p.fullname}
+              subtitle={`รหัส ${p.empId} · มี OT ${fmtNum(p.otDays)} วัน · ${fmtNum(p.hours)} ชม.`}
+              right={
+                <>
+                  {p.counts.incomplete > 0 && <Badge cls={KIND_BADGE.incomplete.cls}>สแกนไม่ครบ {p.counts.incomplete}</Badge>}
+                  {p.counts.error > 0 && <Badge cls={KIND_BADGE.error.cls}>ข้อมูลผิด {p.counts.error}</Badge>}
+                  {p.counts.rule > 0 && <Badge cls="bg-gray-200 text-gray-600">ข้าม {p.counts.rule}</Badge>}
+                  <span className={`text-base font-bold tabular-nums ${p.amount > 0 ? "text-gray-800" : "text-gray-400"}`}>
+                    {fmtNum(p.amount)} ฿
+                  </span>
+                </>
+              }>
+              <PersonDays person={p} />
+            </PersonCard>
+          ))}
+          {/* แถวรวมท้ายรายการ */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 rounded-2xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-800">
+            <span>รวม {fmtNum(people.length)} คน</span>
+            <span className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
+              <span>{fmtNum(totals.otDays)} วันที่มี OT</span>
+              <span className="text-emerald-700">{fmtNum(totals.hours)} ชม.</span>
+              <span>{fmtNum(totals.amount)} ฿</span>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
