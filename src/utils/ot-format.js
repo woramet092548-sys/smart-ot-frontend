@@ -4,6 +4,7 @@
 import { getSpecialDay, isDayOff } from "./holidays";
 
 const WEEKDAY_TH = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+const MONTH_TH_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 export const fmtNum = (n) => Number(n || 0).toLocaleString("th-TH");
 
 // "2026-02-02" → Date (เวลาท้องถิ่น เที่ยงคืน)
@@ -17,6 +18,19 @@ export const formatDayThai = (iso) => {
   const dt = isoToDate(iso);
   if (!dt) return iso || "ไม่ทราบวันที่";
   return `${WEEKDAY_TH[dt.getDay()]} ${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear() + 543}`;
+};
+
+// [ประวัติ] "2026-12-17" → "17 ธ.ค. 2569"
+export const formatDateThaiShort = (iso) => {
+  const dt = isoToDate(iso);
+  if (!dt) return iso || "-";
+  return `${dt.getDate()} ${MONTH_TH_SHORT[dt.getMonth()]} ${dt.getFullYear() + 543}`;
+};
+
+// [ประวัติ] "2026-02" → "ก.พ. 2569"
+export const formatMonthThai = (ym) => {
+  const [y, m] = String(ym || "").split("-").map(Number);
+  return y && m >= 1 && m <= 12 ? `${MONTH_TH_SHORT[m - 1]} ${y + 543}` : ym || "";
 };
 
 // ประเภทวัน → { label, kind: 'holiday' | 'weekday' | 'workday', title }

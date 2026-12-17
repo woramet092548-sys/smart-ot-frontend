@@ -1,28 +1,15 @@
 // ไฟล์: src/pages/ImportExcel.jsx
 // [CSV] ให้เลือกไฟล์ .csv ได้ด้วย (เดิมรับแค่ .xlsx/.xls) — backend รองรับ .csv อยู่แล้ว
-// [ยังไม่มีบัญชี] เตือนรหัสพนักงานในไฟล์ที่ยังไม่มีบัญชีในระบบ (แค่แจ้ง — บัญชีมาจาก SSO ของมหาวิทยาลัย ระบบไม่สร้างเอง)
+// [ยังไม่มีบัญชี] เตือนรหัสพนักงานในไฟล์ที่ไม่พบในระบบ (แค่แจ้ง — บัญชีมาจาก SSO ของมหาวิทยาลัย ระบบไม่สร้างเอง)
+// [ประวัติ] ประวัติการนำเข้าเปลี่ยนจากตารางเป็นไทม์ไลน์ 1 ครั้ง = 1 การ์ด (แยกไฟล์: components/ImportHistory.jsx)
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  UploadCloud, FileSpreadsheet,
-  AlertCircle, Loader2, XCircle, History, ChevronDown, ChevronUp,
+  UploadCloud, FileSpreadsheet, Loader2, XCircle,
 } from "lucide-react";
 import api from "../utils/api";
 import ImportResult from "../components/ImportResult";   // [ผลนำเข้า]
-
-// ─────────────────────────────────────────────────────────────
-//  Helper: format วันที่ ISO "YYYY-MM-DD" → "DD/MM/YYYY" (แบบไทย)
-//  ⭐ สำคัญ: parse แบบ explicit ป้องกัน new Date() shift timezone
-// ─────────────────────────────────────────────────────────────
-const formatDateThai = (isoStr) => {
-  if (!isoStr) return "-";
-  const str = String(isoStr).substring(0, 10);
-  const parts = str.split("-");
-  if (parts.length !== 3) return isoStr;
-  const [y, m, d] = parts;
-  const yearTH = parseInt(y, 10) + 543;
-  return `${parseInt(d, 10)}/${parseInt(m, 10)}/${yearTH}`;
-};
+import ImportHistory from "../components/ImportHistory"; // [ประวัติ]
 
 const ImportExcel = () => {
   const [step, setStep] = useState(0);
@@ -35,7 +22,6 @@ const ImportExcel = () => {
   const [dateNotes, setDateNotes] = useState([]);         // [วันที่ทน] คำเตือนเรื่องวันที่ในไฟล์ [{ level, text }]
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [showHistory, setShowHistory] = useState(true);
 
   useEffect(() => { fetchHistory(); }, []);
 
@@ -180,87 +166,8 @@ const ImportExcel = () => {
         </AnimatePresence>
       </motion.div>
 
-      {/* Card ประวัติการ Import */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-        className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-        <button onClick={() => setShowHistory(!showHistory)}
-          className="w-full flex items-center justify-between p-6 hover:bg-gray-50 transition">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-50 rounded-xl">
-              <History className="text-indigo-500" size={22} />
-            </div>
-            <div className="text-left">
-              <h3 className="font-bold text-gray-800 text-lg">ประวัติการนำเข้าข้อมูล</h3>
-              <p className="text-sm text-gray-400">แสดง 20 รายการล่าสุด</p>
-            </div>
-          </div>
-          {showHistory ? <ChevronUp size={20} className="text-gray-400" /> : <ChevronDown size={20} className="text-gray-400" />}
-        </button>
-
-        <AnimatePresence>
-          {showHistory && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
-              <div className="px-6 pb-6">
-                {historyLoading ? (
-                  <div className="py-10 text-center">
-                    <Loader2 className="mx-auto h-8 w-8 text-indigo-400 animate-spin mb-3" />
-                    <p className="text-gray-400 text-sm">กำลังโหลดประวัติ...</p>
-                  </div>
-                ) : history.length === 0 ? (
-                  <div className="py-10 text-center">
-                    <AlertCircle className="mx-auto h-10 w-10 text-gray-200 mb-3" />
-                    <p className="text-gray-400 font-medium">ยังไม่มีประวัติการนำเข้าข้อมูล</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto border rounded-xl">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-gray-50 border-b">
-                          <th className="p-4 text-sm font-semibold text-gray-600">#</th>
-                          <th className="p-4 text-sm font-semibold text-gray-600">วันที่นำเข้า</th>
-                          <th className="p-4 text-sm font-semibold text-gray-600">เวลา</th>
-                          <th className="p-4 text-sm font-semibold text-gray-600 text-center">รายการทั้งหมด</th>
-                          <th className="p-4 text-sm font-semibold text-gray-600 text-center">มี OT</th>
-                          <th className="p-4 text-sm font-semibold text-gray-600 text-center">รวมชั่วโมง</th>
-                          <th className="p-4 text-sm font-semibold text-gray-600 text-center">รวมยอดเงิน</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {history.map((row, idx) => (
-                          <tr key={idx} className="border-b hover:bg-gray-50">
-                            <td className="p-4 text-sm text-gray-400 font-medium">{idx + 1}</td>
-                            <td className="p-4 text-sm font-medium text-gray-800">
-                              {formatDateThai(row.import_date)}
-                            </td>
-                            <td className="p-4 text-sm text-gray-500">{row.import_time || "-"} น.</td>
-                            <td className="p-4 text-sm text-center">
-                              <span className="bg-blue-100 text-blue-700 font-bold px-2 py-1 rounded-md text-xs">
-                                {row.total_records} รายการ
-                              </span>
-                            </td>
-                            <td className="p-4 text-sm text-center">
-                              <span className="bg-emerald-100 text-emerald-700 font-bold px-2 py-1 rounded-md text-xs">
-                                {row.ot_count} รายการ
-                              </span>
-                            </td>
-                            <td className="p-4 text-sm text-center font-semibold text-gray-700">
-                              {Number(row.total_hours || 0).toFixed(1)} ชม.
-                            </td>
-                            <td className="p-4 text-sm text-center font-bold text-gray-800">
-                              {Number(row.total_amount || 0).toLocaleString("th-TH")} ฿
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+      {/* [ประวัติ] ไทม์ไลน์ประวัติการนำเข้า */}
+      <ImportHistory items={history} loading={historyLoading} />
     </div>
   );
 };

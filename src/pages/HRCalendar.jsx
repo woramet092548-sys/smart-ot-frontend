@@ -160,7 +160,7 @@ const EventModal = ({ open, presetDate, onClose, onSaved }) => {
                       <span className="block text-[11px] text-slate-400">{u.empId}</span>
                     </span>
                     {!Number(u.has_account ?? 1) && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-orange-100 text-orange-700 whitespace-nowrap">ยังไม่มีบัญชี</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 whitespace-nowrap">ไม่พบรหัสในระบบ</span>
                     )}
                   </button>
                 );

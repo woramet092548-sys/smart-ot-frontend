@@ -7,7 +7,7 @@
 //     summary      = summary จาก backend (inserted / updated / unchanged / skipped_no_scan ...)
 //     data         = แถวที่บันทึกแล้ว [{ รหัสพนักงาน, ชื่อ-นามสกุล, วันที่, เวลาเข้า, เวลาออก, ประเภท, ชั่วโมง, ยอดเงิน, importStatus }]
 //     skipped      = แถวที่ข้าม [{ row, kind, reason, empId?, fullname?, date? }]
-//     missingUsers = รหัสที่ยังไม่มีบัญชี [{ empId, fullname, rows, saved }]
+//     missingUsers = รหัสที่ไม่พบในระบบ [{ empId, fullname, rows, saved }]
 //     dateNotes    = [วันที่ทน] คำเตือนเรื่องวันที่ในไฟล์ [{ level: 'info' | 'warn', text }]
 //     onReset      = กด "นำเข้าไฟล์ใหม่"
 // [dropdown แบบ C] 17 ธ.ค. 69 — เปลี่ยนจากตารางเป็น "การ์ดรายคน + ไทม์ไลน์รายวัน" (components/OtTimeline.jsx)
@@ -15,7 +15,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CheckCircle, AlertTriangle, XCircle,
+  CheckCircle, AlertTriangle, XCircle, UserX,
   Users, Clock, Wallet, CalendarCheck, Info, LayoutList, CalendarClock,
 } from "lucide-react";
 import { PersonCard, TimelineDay } from "./OtTimeline";
@@ -260,21 +260,20 @@ export default function ImportResult({ summary, data, skipped, missingUsers, dat
         </div>
       )}
 
-      {/* ── [ยังไม่มีบัญชี] รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ — แค่แจ้งให้รู้ (บัญชีมาจาก SSO) ── */}
+      {/* ── [ไม่พบรหัส] รหัสในไฟล์ที่ไม่พบในระบบ — ใช้ดักรหัสพิมพ์ผิด (บัญชีมาจาก SSO ระบบไม่สร้างเอง) โทนเทาไม่ให้ดูน่าตกใจ ── */}
       {missingUsers.length > 0 && (
-        <div className="mb-6 p-4 bg-orange-50 border border-orange-200 rounded-xl">
+        <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl">
           <div className="flex items-start gap-2">
-            <AlertTriangle className="text-orange-600 shrink-0 mt-0.5" size={18} />
+            <UserX className="text-amber-500 shrink-0 mt-0.5" size={18} />
             <div>
-              <p className="font-semibold text-orange-800 text-sm">
-                พบรหัสพนักงาน {missingUsers.length} รหัสในไฟล์ที่ยังไม่มีบัญชีในระบบ
+              <p className="font-semibold text-slate-700 text-sm">
+                ไม่พบรหัสพนักงาน {missingUsers.length} รหัสในระบบ — ตรวจว่ารหัสในไฟล์ถูกต้อง
               </p>
-              <p className="text-xs text-orange-700 mt-1">
-                รายการ OT ถูกบันทึกไว้แล้ว แต่ยังไม่มีใครกดยืนยันได้ จนกว่าพนักงานจะมีบัญชี
-                (บัญชีมาจากระบบ SSO ของมหาวิทยาลัย) — เมื่อมีบัญชีแล้ว รายการจะผูกกับพนักงานเองตามรหัสพนักงาน
-                ถ้ารหัสในไฟล์พิมพ์ผิด ให้แก้ไฟล์แล้วนำเข้าใหม่
+              <p className="text-xs text-slate-500 mt-1">
+                รายการ OT ของรหัสเหล่านี้บันทึกไว้แล้ว · ถ้ารหัสถูกต้อง รายการจะผูกกับพนักงานเองเมื่อมีข้อมูลในระบบ (จาก SSO ของมหาวิทยาลัย)
+                · ถ้ารหัสพิมพ์ผิด ให้แก้ไฟล์แล้วนำเข้าใหม่ และกด "ยกเลิก" รายการของรหัสที่ผิดในหน้าสรุป OT รายเดือน
               </p>
-              <p className="text-xs text-orange-700 mt-2">
+              <p className="text-xs text-slate-600 font-medium mt-2">
                 {missingUsers.slice(0, 10).map((m) => `${m.empId}${m.fullname ? ` ${m.fullname}` : ""}`).join(" · ")}
                 {missingUsers.length > 10 && ` · และอีก ${missingUsers.length - 10} รหัส`}
               </p>

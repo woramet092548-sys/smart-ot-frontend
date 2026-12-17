@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutList, ChevronLeft, ChevronRight, RefreshCw, Search,
   Users, CalendarCheck, Clock, Wallet, Loader2, XCircle, RotateCcw, Lock,
-  Info, AlertTriangle, ArrowRight, CalendarSearch, X,
+  Info, ArrowRight, CalendarSearch, X, UserX,
 } from "lucide-react";
 import PageTransition from "../components/PageTransition";
 import api from "../utils/api";
@@ -268,9 +268,10 @@ const PersonDays = ({ person, canEdit, busyId, onAction }) => {
   return (
     <div>
       {!person.hasAccount && (
-        <p className="mb-3 text-xs text-orange-700 flex items-start gap-1.5">
-          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-          รหัสนี้ยังไม่มีบัญชีในระบบ (บัญชีมาจาก SSO ของมหาวิทยาลัย) จึงยังไม่มีใครกด "ยืนยันทั้งเดือน" ได้ — รายการจะค้างที่ "รอยืนยัน"
+        <p className="mb-3 text-xs text-slate-500 flex items-start gap-1.5">
+          <UserX size={14} className="shrink-0 mt-0.5 text-amber-500" />
+          {/* [ไม่พบรหัส] เปลี่ยนคำให้เข้ากับตอนใช้ SSO (ทุกคนมีบัญชี — ที่ไม่พบส่วนใหญ่คือรหัสพิมพ์ผิด) */}
+          ไม่พบรหัสนี้ในระบบ จึงยังไม่มีใครกด "ยืนยันทั้งเดือน" ได้ — รายการจะค้างที่ "รอยืนยัน" · ถ้าเป็นรหัสที่พิมพ์ผิดในไฟล์ ให้กด "ยกเลิก" รายการเหล่านี้ แล้วนำเข้าไฟล์ที่แก้รหัสแล้ว
         </p>
       )}
       {days.length === 0 ? (
@@ -620,7 +621,7 @@ export default function MonthlyOTSummary() {
                   </h3>
                   <p className="text-sm text-gray-500 mt-0.5">
                     กดที่ชื่อเพื่อดูรายวัน · วันที่ไม่มี OT ซ่อนไว้ก่อน
-                    {noAccount > 0 && <span className="text-orange-600"> · ยังไม่มีบัญชี {noAccount} คน</span>}
+                    {noAccount > 0 && <span className="text-slate-500"> · ไม่พบรหัสในระบบ {noAccount} คน</span>}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -658,7 +659,9 @@ export default function MonthlyOTSummary() {
                       right={
                         <>
                           {!p.hasAccount && (
-                            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-orange-100 text-orange-700 whitespace-nowrap">ยังไม่มีบัญชี</span>
+                            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 whitespace-nowrap inline-flex items-center gap-1">
+                              <UserX size={12} className="text-amber-500" /> ไม่พบรหัสในระบบ
+                            </span>
                           )}
                           {p.cancelled > 0 && (
                             <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200 text-slate-600 whitespace-nowrap">HR ยกเลิก {p.cancelled} วัน</span>
